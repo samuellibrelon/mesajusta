@@ -4,11 +4,8 @@ export const siteConfig = {
   description:
     "Uma forma colaborativa, simples e justa de dividir contas de bares e restaurantes.",
   socialLinks: [
-    // TODO: substituir por URLs oficiais quando os perfis forem publicados.
-    { label: "Instagram", href: "#" },
-    // TODO: substituir por URLs oficiais quando os perfis forem publicados.
-    { label: "TikTok", href: "#" },
-    // TODO: substituir por URLs oficiais quando os perfis forem publicados.
-    { label: "YouTube", href: "#" },
+    { label: "Instagram", href: "https://www.instagram.com/mesajusta.app/" },
+    { label: "TikTok", href: "https://www.tiktok.com/@mesajusta" },
+    { label: "YouTube", href: "https://www.youtube.com/@mesajusta" },
   ],
 } as const;

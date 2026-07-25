@@ -11,11 +11,18 @@ export function Footer() {
           </a>
           <p>Cada um paga o que consumiu.</p>
         </div>
-        <div className="socials" aria-label="Redes sociais — em breve">
+        <div className="socials" aria-label="Redes sociais">
           {siteConfig.socialLinks.map((social) => (
-            <span className="social-link social-link--disabled" key={social.label} aria-disabled="true">
+            <a
+              className="social-link"
+              href={social.href}
+              key={social.label}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Acessar o MesaJusta no ${social.label} (abre em nova aba)`}
+            >
               {social.label}
-            </span>
+            </a>
           ))}
         </div>
       </div>

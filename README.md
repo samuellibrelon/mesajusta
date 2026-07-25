@@ -3,15 +3,25 @@
 Plataforma colaborativa para dividir contas de bares e restaurantes de forma
 justa e simples.
 
-## Sobre esta versão
+## Sobre o projeto
 
-Esta é a primeira versão pública do site institucional do MesaJusta. Seu
-objetivo é apresentar a ideia do produto em uma landing page responsiva,
-estabelecer a identidade inicial da marca e preparar a base técnica para uma
-publicação futura na Vercel.
+O repositório contém a landing page pública do MesaJusta e uma demonstração
+interativa da lógica de divisão de contas. A demonstração valida o modelo de
+dados, as alocações por unidade, os itens compartilhados e a reconciliação do
+total antes da implementação do MVP colaborativo.
 
-Esta entrega é apenas informativa: os exemplos de conta e participantes são
-demonstrações visuais, sem processamento ou interação real.
+O produto e este repositório são privados e permanecem em desenvolvimento.
+
+## Rotas
+
+- `/`: landing page pública e responsiva.
+- `/demo`: demonstração interativa executada inteiramente no navegador.
+
+### Limitações da demonstração
+
+A rota `/demo` simula todos os participantes em um único dispositivo. Ela não
+cria salas reais, não sincroniza celulares e não possui QR Code, autenticação,
+API ou banco de dados. Os exemplos não representam pagamentos reais.
 
 ## Tecnologias
 
@@ -20,6 +30,7 @@ demonstrações visuais, sem processamento ou interação real.
 - TypeScript
 - Tailwind CSS 4
 - ESLint
+- Vitest
 - npm
 
 ## Requisitos
@@ -29,37 +40,22 @@ demonstrações visuais, sem processamento ou interação real.
 
 ## Executando localmente
 
-Instale as dependências:
-
 ```bash
 npm install
-```
-
-Inicie o servidor de desenvolvimento:
-
-```bash
 npm run dev
 ```
 
-Acesse [http://localhost:3000](http://localhost:3000) no navegador.
+Acesse:
+
+- [http://localhost:3000](http://localhost:3000)
+- [http://localhost:3000/demo](http://localhost:3000/demo)
 
 ## Validação e produção
 
-Execute a análise do código:
-
 ```bash
 npm run lint
-```
-
-Gere a versão de produção:
-
-```bash
+npm run test
 npm run build
-```
-
-Inicie localmente a versão gerada:
-
-```bash
 npm start
 ```
 
@@ -68,44 +64,77 @@ npm start
 ```text
 src/
 ├── app/
-│   ├── globals.css       # Estilos globais e responsivos
-│   ├── layout.tsx        # Layout, idioma e metadados
-│   ├── page.tsx          # Composição da landing page
-│   ├── robots.ts         # Regras para mecanismos de busca
-│   └── sitemap.ts        # Mapa público do site
-├── components/           # Seções e componentes visuais
-└── config/
-    └── site.ts           # Dados gerais e links sociais
+│   ├── demo/page.tsx              # Rota da demonstração
+│   ├── globals.css                # Identidade visual e responsividade
+│   ├── layout.tsx                 # Layout e metadados
+│   ├── page.tsx                   # Landing page
+│   ├── robots.ts
+│   └── sitemap.ts
+├── components/                    # Componentes da landing page
+├── config/site.ts                 # Configuração e redes sociais
+├── features/bill-demo/
+│   ├── components/                # Interface da demonstração
+│   ├── demo-data.ts               # Conta e estado iniciais
+│   ├── demo-reducer.ts            # Transições de estado
+│   ├── storage.ts                 # Validação da persistência local
+│   └── types.ts                   # Modelo de dados
+└── lib/billing/
+    ├── allocations.ts             # Cálculos financeiros puros
+    ├── allocations.test.ts        # Testes da matemática
+    └── currency.ts                # Formatação monetária
 ```
 
-## Escopo atual
+## Modelo financeiro
 
-- Landing page institucional de uma página
-- Layout responsivo para celular, tablet e desktop
-- Demonstração visual não funcional da proposta
-- Navegação interna e acessível
-- SEO básico, Open Graph, favicon, `robots.txt` e `sitemap.xml`
-- Configuração pronta para build e futura publicação na Vercel
+Todos os valores são armazenados e calculados em centavos inteiros. Por
+exemplo, `R$ 34,00` é representado como `3400`. Números de ponto flutuante não
+são usados nos cálculos monetários.
 
-## Fora do escopo desta versão
+Itens por unidade são multiplicados pelo preço unitário em centavos. Itens
+compartilhados usam divisão inteira: o quociente é atribuído a todos e os
+centavos restantes são distribuídos, um por pessoa, na ordem estável em que os
+participantes foram selecionados. Assim, R$ 32,00 entre três pessoas resulta em
+R$ 10,67, R$ 10,67 e R$ 10,66.
 
-Esta versão **não** inclui:
+## Persistência local
 
-- OCR ou leitura de comandas
-- Criação de salas ou QR Code funcional
-- Divisão de contas
-- Autenticação ou cadastro
-- Banco de dados ou APIs
-- Pagamentos
-- Analytics
-- Newsletter ou formulário de interesse
+O estado da demonstração é salvo no `localStorage` com a chave versionada
+`mesajusta:demo:v1`. O acesso ocorre somente no navegador, após a montagem do
+componente. Dados inválidos são ignorados e substituídos pelo estado inicial. O
+botão de reinicialização apaga somente essa chave, após confirmação.
 
-## Próximos passos
+Nenhuma informação sensível, cookie ou dado de servidor é utilizado.
 
-- Validar a comunicação e a identidade visual com usuários
-- Configurar os endereços oficiais das redes sociais
-- Publicar a landing page na Vercel
-- Planejar e implementar o MVP em uma etapa futura
+## Funcionalidades implementadas
 
-> **Projeto privado:** este repositório é privado e o produto permanece em
-> desenvolvimento. Conteúdos, escopo e identidade ainda podem evoluir.
+- Landing page institucional, SEO, Open Graph, favicon, robots e sitemap
+- Links oficiais para Instagram, TikTok e YouTube
+- Seleção, adição e remoção de até oito participantes
+- Alocação e devolução de itens por unidade
+- Divisão igual de item compartilhado com reconciliação de centavos
+- Resumos individuais e total de cada participante
+- Progresso, pendências e confirmação de conta concluída
+- Restauração e reinicialização do estado local
+- Interface responsiva e acessível para toque e teclado
+- Testes unitários da lógica financeira
+
+## Ainda não implementado
+
+- OCR, upload ou câmera
+- Criação real de salas e entrada por nome
+- QR Code
+- Colaboração e sincronização em tempo real
+- Banco de dados, APIs ou autenticação
+- Pagamentos, Pix ou integração com restaurantes
+- Analytics, inteligência artificial ou aplicativo nativo
+
+## Próximos marcos sugeridos
+
+1. Criação real de salas
+2. Entrada por nome
+3. QR Code
+4. Sincronização em tempo real
+5. OCR e revisão da comanda
+
+> **Projeto privado:** o produto está em desenvolvimento e o escopo, a
+> identidade e a experiência ainda podem evoluir.

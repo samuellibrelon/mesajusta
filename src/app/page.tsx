@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Benefits } from "@/components/benefits";
 import { BillPreview } from "@/components/bill-preview";
 import { Footer } from "@/components/footer";
@@ -23,8 +24,11 @@ export default function Home() {
                 tudo por igual.
               </p>
               <div className="hero__actions">
+                <Link className="button button--primary" href="/demo">
+                  Testar demonstração <span aria-hidden="true">→</span>
+                </Link>
                 <a className="button button--primary" href="#como-funciona">
-                  Como vai funcionar <span aria-hidden="true">→</span>
+                  Como vai funcionar
                 </a>
                 <a className="button button--secondary" href="#em-breve">
                   Em desenvolvimento
