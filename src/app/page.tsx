@@ -24,8 +24,14 @@ export default function Home() {
                 tudo por igual.
               </p>
               <div className="hero__actions">
-                <Link className="button button--primary" href="/demo">
-                  Testar demonstração <span aria-hidden="true">→</span>
+                <Link className="button button--primary" href="/criar-mesa">
+                  Criar uma mesa <span aria-hidden="true">→</span>
+                </Link>
+                <Link className="button button--secondary" href="/entrar">
+                  Entrar com código
+                </Link>
+                <Link className="button button--secondary" href="/demo">
+                  Testar demonstração
                 </Link>
                 <a className="button button--primary" href="#como-funciona">
                   Como vai funcionar

@@ -32,6 +32,7 @@ yarn-error.log*
 
 # env files (não versionar credenciais ou configurações locais)
 .env*
+!.env.example
 
 # vercel
 .vercel
