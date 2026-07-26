@@ -1,10 +1,19 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { formatCurrency } from "@/lib/billing/currency";
 import { BillItemsEditor } from "./bill-items-editor";
 import { ReceiptOcrFlow } from "@/features/receipt-ocr/components/receipt-ocr-flow";
+import {
+  canSubmitReviewedDraft,
+  confirmDraftReview,
+  excludeDraftFromReview,
+  firstPendingReviewId,
+  focusPendingReviewElement,
+  getServiceChargeSummary,
+  pendingReviewCount,
+} from "@/features/receipt-ocr/receipt-review";
 import {
   mapReceiptExtractionToDraftItems,
   reconcileReceiptDrafts,
@@ -53,6 +62,8 @@ export function CreateRoomForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [reviewAnnouncement, setReviewAnnouncement] = useState("");
+  const reviewStatusRef = useRef<HTMLParagraphElement>(null);
   const totalCents = useMemo(() => calculateDraftTotal(items), [items]);
   const reconciliation = useMemo(
     () =>
@@ -61,10 +72,11 @@ export function CreateRoomForm({
         : null,
     [extraction, items],
   );
-  const reviewCount = review.filter(
-    ({ draftId, needsReview }) =>
-      needsReview && items.some(({ id }) => id === draftId),
-  ).length;
+  const serviceChargeSummary = useMemo(
+    () => getServiceChargeSummary(items, extraction?.serviceChargeCents ?? null),
+    [extraction?.serviceChargeCents, items],
+  );
+  const reviewCount = pendingReviewCount(review, items);
 
   function updateItems(
     next: DraftRoomItem[],
@@ -125,6 +137,66 @@ export function CreateRoomForm({
     setEntryMode("manual");
   }
 
+  function focusReviewTarget(draftId: string | null) {
+    window.requestAnimationFrame(() => {
+      if (!draftId) {
+        reviewStatusRef.current?.focus();
+        return;
+      }
+      focusPendingReviewElement(
+        draftId,
+        document,
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      );
+    });
+  }
+
+  function clearResolvedReviewError(remaining: number) {
+    if (remaining > 0) return;
+    const nextErrors = { ...errors };
+    delete nextErrors.ocrReview;
+    setErrors(nextErrors);
+    if (
+      Object.keys(nextErrors).length === 0 &&
+      submitError === "Revise os campos destacados antes de criar a mesa."
+    ) {
+      setSubmitError("");
+    }
+  }
+
+  function confirmReview(draftId: string) {
+    const nextReview = confirmDraftReview(review, draftId);
+    const remaining = pendingReviewCount(nextReview, items);
+    setReview(nextReview);
+    setQualityMetrics((current) =>
+      current ? { ...current, reviewItems: remaining } : current,
+    );
+    setReviewAnnouncement(
+      remaining
+        ? `Item revisado. Ainda há ${remaining} item${remaining > 1 ? "s" : ""} pendente${remaining > 1 ? "s" : ""}.`
+        : "Todos os itens foram revisados.",
+    );
+    clearResolvedReviewError(remaining);
+    focusReviewTarget(firstPendingReviewId(nextReview, items));
+  }
+
+  function excludeServiceCharge(draftId: string) {
+    const next = excludeDraftFromReview(items, review, draftId);
+    const remaining = pendingReviewCount(next.review, next.items);
+    updateItems(next.items, "remove");
+    setReview(next.review);
+    setQualityMetrics((current) =>
+      current ? { ...current, reviewItems: remaining } : current,
+    );
+    setReviewAnnouncement(
+      remaining
+        ? "Taxa de serviço removida da divisão. Revise o próximo item."
+        : "Taxa de serviço removida. Todos os itens foram revisados.",
+    );
+    clearResolvedReviewError(remaining);
+    focusReviewTarget(firstPendingReviewId(next.review, next.items));
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const nextErrors: Record<string, string> = {};
@@ -135,6 +207,10 @@ export function CreateRoomForm({
     }
     const itemValidation = validateDraftItems(items);
     Object.assign(nextErrors, itemValidation.errors);
+    if (reviewCount > 0) {
+      nextErrors.ocrReview =
+        "Confirme todos os itens destacados antes de criar a mesa.";
+    }
     if (
       reconciliation?.differenceCents !== null &&
       reconciliation?.differenceCents !== 0 &&
@@ -144,7 +220,19 @@ export function CreateRoomForm({
         "Confirme que revisou a diferença antes de continuar.";
     }
 
-    if (Object.keys(nextErrors).length > 0 || !itemValidation.valid) {
+    const fieldsValid =
+      !nameError &&
+      establishmentName.trim().length <= 80 &&
+      itemValidation.valid;
+    const ready = canSubmitReviewedDraft({
+      fieldsValid,
+      review,
+      items,
+      reconciliation,
+      differenceAccepted,
+    });
+
+    if (Object.keys(nextErrors).length > 0 || !ready) {
       setErrors(nextErrors);
       setSubmitError("Revise os campos destacados antes de criar a mesa.");
       return;
@@ -284,15 +372,23 @@ export function CreateRoomForm({
                   </dd>
                 </div>
                 <div>
-                  <dt>Taxa de serviço</dt>
-                  <dd>{formatCurrency(extraction.serviceChargeCents ?? 0)}</dd>
+                  <dt>Taxa de serviço incluída</dt>
+                  <dd>
+                    {formatCurrency(serviceChargeSummary.currentCents)}
+                    {serviceChargeSummary.showDetectedReference ? (
+                      <small className="ocr-detected-reference">
+                        Detectada na comanda:{" "}
+                        {formatCurrency(serviceChargeSummary.detectedCents)}
+                      </small>
+                    ) : null}
+                  </dd>
                 </div>
                 <div>
-                  <dt>Desconto</dt>
+                  <dt>Desconto detectado</dt>
                   <dd>{formatCurrency(extraction.discountCents ?? 0)}</dd>
                 </div>
                 <div>
-                  <dt>Soma dos itens</dt>
+                  <dt>Soma atual dos itens</dt>
                   <dd>{formatCurrency(reconciliation.itemsTotalCents)}</dd>
                 </div>
                 <div>
@@ -308,7 +404,8 @@ export function CreateRoomForm({
                     A soma dos itens está diferente do total da comanda.
                   </strong>
                   <p>
-                    {reconciliation.differenceCents < 0 ? "Faltam " : "Excede "}
+                    Diferença atual:{" "}
+                    {reconciliation.differenceCents > 0 ? "faltam " : "excede "}
                     {formatCurrency(Math.abs(reconciliation.differenceCents))}.
                   </p>
                   <label>
@@ -345,15 +442,46 @@ export function CreateRoomForm({
             errors={errors}
             review={review}
             onChange={updateItems}
+            onConfirmReview={confirmReview}
+            onExcludeServiceCharge={excludeServiceCharge}
           />
 
           {qualityMetrics ? (
-            <p className="ocr-quality-summary">
-              {qualityMetrics.detectedItems} itens detectados ·{" "}
-              {qualityMetrics.reviewItems} marcados para revisão ·{" "}
-              {qualityMetrics.edits} edições realizadas
-            </p>
+            <div className="ocr-quality-summary">
+              <p>
+                {qualityMetrics.detectedItems} itens detectados · {reviewCount}{" "}
+                marcado{reviewCount === 1 ? "" : "s"} para revisão ·{" "}
+                {qualityMetrics.edits} edições realizadas
+              </p>
+              {reviewCount > 0 ? (
+                <button
+                  className="button button--secondary"
+                  type="button"
+                  onClick={() =>
+                    focusReviewTarget(firstPendingReviewId(review, items))
+                  }
+                >
+                  Revisar próximo item
+                </button>
+              ) : (
+                <p
+                  className="ocr-review-complete"
+                  ref={reviewStatusRef}
+                  tabIndex={-1}
+                >
+                  Todos os itens foram revisados.
+                </p>
+              )}
+              {errors.ocrReview ? (
+                <p className="field-error" role="alert">
+                  {errors.ocrReview}
+                </p>
+              ) : null}
+            </div>
           ) : null}
+          <p className="visually-hidden" aria-live="polite">
+            {reviewAnnouncement}
+          </p>
         </section>
       ) : null}
 
@@ -365,7 +493,10 @@ export function CreateRoomForm({
         <button
           className="button button--primary"
           type="submit"
-          disabled={submitting || (entryMode === "ocr" && !extraction)}
+          disabled={
+            submitting ||
+            (entryMode === "ocr" && (!extraction || reviewCount > 0))
+          }
         >
           {submitting ? "Criando mesa…" : "Criar mesa e gerar código"}
         </button>

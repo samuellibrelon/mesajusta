@@ -30,6 +30,17 @@ export function createDraftItem(index = 0): DraftRoomItem {
   };
 }
 
+export function duplicateDraftItem(
+  draft: DraftRoomItem,
+  id: string,
+): DraftRoomItem {
+  const duplicate = { ...draft, id };
+  if (duplicate.kind === "service_charge") {
+    delete duplicate.kind;
+  }
+  return duplicate;
+}
+
 export function validateDraftItems(
   drafts: readonly DraftRoomItem[],
 ): ValidationResult {
@@ -127,6 +138,7 @@ export function combineSimpleDuplicateDrafts(
         candidate.name.trim().replace(/\s+/g, " ").toLowerCase() ===
           normalizedName &&
         candidate.splitMode === draft.splitMode &&
+        candidate.kind === draft.kind &&
         (draft.splitMode === "shared" ||
           candidate.unitPrice.trim() === draft.unitPrice.trim()),
     );

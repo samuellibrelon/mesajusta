@@ -78,6 +78,7 @@ describe("mapeamento para o editor atual", () => {
       name: "Taxa de serviço",
       splitMode: "shared",
       totalPrice: "6,80",
+      kind: "service_charge",
     });
   });
 
@@ -101,7 +102,7 @@ describe("mapeamento para o editor atual", () => {
       reconciled: true,
     });
     expect(reconcileReceiptDrafts(mapping.items, 7000).differenceCents).toBe(
-      -200,
+      200,
     );
   });
 });

@@ -77,6 +77,11 @@ export interface DraftRoomItem {
   quantity: string;
   unitPrice: string;
   totalPrice: string;
+  /**
+   * Metadado exclusivo do editor. A validação converte o rascunho para
+   * RoomItemInput e não inclui esta propriedade no payload da RPC.
+   */
+  kind?: "service_charge";
 }
 
 export interface RoomCreationResult {

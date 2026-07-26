@@ -76,6 +76,7 @@ export function mapReceiptExtractionToDraftItems(
       quantity: "1",
       unitPrice: "",
       totalPrice: centsToInput(extraction.serviceChargeCents ?? 0),
+      kind: "service_charge",
     };
     items.push(serviceDraft);
     review.push({
@@ -102,7 +103,7 @@ export function reconcileReceiptDrafts(
 ): ReceiptReconciliation {
   const itemsTotalCents = calculateDraftTotal(items);
   const differenceCents =
-    detectedTotalCents === null ? null : itemsTotalCents - detectedTotalCents;
+    detectedTotalCents === null ? null : detectedTotalCents - itemsTotalCents;
   return {
     itemsTotalCents,
     detectedTotalCents,

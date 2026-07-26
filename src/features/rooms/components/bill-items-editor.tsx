@@ -5,6 +5,7 @@ import type { DraftReviewMeta } from "@/features/receipt-ocr/receipt-ocr-types";
 import {
   combineSimpleDuplicateDrafts,
   createDraftItem,
+  duplicateDraftItem,
 } from "../room-validation";
 import type { DraftRoomItem } from "../room-types";
 
@@ -17,6 +18,8 @@ interface BillItemsEditorProps {
   errors: Record<string, string>;
   review?: DraftReviewMeta[];
   onChange(items: DraftRoomItem[], kind?: "edit" | "add" | "remove"): void;
+  onConfirmReview?(draftId: string): void;
+  onExcludeServiceCharge?(draftId: string): void;
 }
 
 export function BillItemsEditor({
@@ -24,6 +27,8 @@ export function BillItemsEditor({
   errors,
   review = [],
   onChange,
+  onConfirmReview,
+  onExcludeServiceCharge,
 }: BillItemsEditorProps) {
   const combinedPreview = combineSimpleDuplicateDrafts(items);
   function updateItem(id: string, patch: Partial<DraftRoomItem>) {
@@ -43,7 +48,7 @@ export function BillItemsEditor({
 
   function duplicateItem(item: DraftRoomItem, index: number) {
     const next = [...items];
-    next.splice(index + 1, 0, { ...item, id: crypto.randomUUID() });
+    next.splice(index + 1, 0, duplicateDraftItem(item, crypto.randomUUID()));
     onChange(next, "add");
   }
 
@@ -63,7 +68,9 @@ export function BillItemsEditor({
         return (
           <fieldset
             className={`bill-editor-item${itemReview?.needsReview ? " bill-editor-item--review" : ""}`}
+            id={`review-item-${item.id}`}
             key={item.id}
+            tabIndex={itemReview?.needsReview ? -1 : undefined}
           >
             <legend>
               Item {index + 1}
@@ -71,12 +78,58 @@ export function BillItemsEditor({
                 <span className="review-badge">Revisar</span>
               ) : null}
             </legend>
-            {itemReview?.reasons.length ? (
+            {itemReview?.needsReview &&
+            item.kind !== "service_charge" &&
+            itemReview.reasons.length ? (
               <ul className="ocr-review-reasons">
                 {itemReview.reasons.map((reason) => (
                   <li key={reason}>{reason}</li>
                 ))}
               </ul>
+            ) : null}
+            {itemReview?.needsReview &&
+            item.kind === "service_charge" ? (
+              <div
+                className="ocr-item-review-actions"
+                role="group"
+                aria-labelledby={`${item.id}-service-question`}
+              >
+                <p id={`${item.id}-service-question`}>
+                  A taxa de serviço deve entrar na divisão?
+                </p>
+                <button
+                  className="button button--primary"
+                  type="button"
+                  onClick={() => onConfirmReview?.(item.id)}
+                >
+                  Sim, incluir na divisão
+                </button>
+                <button
+                  className="button button--secondary"
+                  type="button"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "A taxa de serviço não será adicionada à divisão. Continuar?",
+                      )
+                    ) {
+                      onExcludeServiceCharge?.(item.id);
+                    }
+                  }}
+                >
+                  Não incluir na divisão
+                </button>
+              </div>
+            ) : itemReview?.needsReview ? (
+              <div className="ocr-item-review-actions">
+                <button
+                  className="button button--secondary"
+                  type="button"
+                  onClick={() => onConfirmReview?.(item.id)}
+                >
+                  Confirmar revisão
+                </button>
+              </div>
             ) : null}
             <div className="item-order-controls">
               <button
