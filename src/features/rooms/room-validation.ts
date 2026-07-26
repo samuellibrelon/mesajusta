@@ -113,3 +113,54 @@ export function calculateDraftTotal(drafts: readonly DraftRoomItem[]): number {
     0,
   );
 }
+
+export function combineSimpleDuplicateDrafts(
+  drafts: readonly DraftRoomItem[],
+): { items: DraftRoomItem[]; combined: number } {
+  const items: DraftRoomItem[] = [];
+  let combined = 0;
+
+  for (const draft of drafts) {
+    const normalizedName = draft.name.trim().replace(/\s+/g, " ").toLowerCase();
+    const match = items.find(
+      (candidate) =>
+        candidate.name.trim().replace(/\s+/g, " ").toLowerCase() ===
+          normalizedName &&
+        candidate.splitMode === draft.splitMode &&
+        (draft.splitMode === "shared" ||
+          candidate.unitPrice.trim() === draft.unitPrice.trim()),
+    );
+
+    if (!match || !normalizedName) {
+      items.push({ ...draft });
+      continue;
+    }
+
+    if (draft.splitMode === "unit") {
+      const quantity = Number(match.quantity) + Number(draft.quantity);
+      if (!Number.isInteger(quantity) || quantity > 99) {
+        items.push({ ...draft });
+        continue;
+      }
+      match.quantity = String(quantity);
+      combined += 1;
+      continue;
+    }
+
+    const currentCents = parseBrlToCents(match.totalPrice);
+    const nextCents = parseBrlToCents(draft.totalPrice);
+    if (
+      currentCents === null ||
+      nextCents === null ||
+      currentCents + nextCents > MAX_MONEY_CENTS
+    ) {
+      items.push({ ...draft });
+      continue;
+    }
+    const total = currentCents + nextCents;
+    match.totalPrice = `${Math.floor(total / 100)},${String(total % 100).padStart(2, "0")}`;
+    combined += 1;
+  }
+
+  return { items, combined };
+}

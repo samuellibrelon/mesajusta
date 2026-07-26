@@ -859,3 +859,255 @@ button:focus-visible, input:focus-visible {
   .room-actions, .room-actions .button { width: 100%; }
   .share-panel > div { grid-template-columns: 1fr; }
 }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.entry-method-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+  margin-top: 1rem;
+}
+.entry-method-options button {
+  min-height: 96px;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--white);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.entry-method-options button strong,
+.entry-method-options button span { display: block; }
+.entry-method-options button span {
+  margin-top: .35rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.entry-method-options .entry-method--active {
+  border-color: var(--green-700);
+  box-shadow: 0 0 0 3px rgba(31, 122, 76, .12);
+  background: var(--green-50);
+}
+
+.ocr-flow, .ocr-unavailable {
+  min-width: 0;
+  overflow: hidden;
+  padding: clamp(1.1rem, 3vw, 1.6rem);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--white);
+  box-shadow: 0 14px 36px rgba(34, 69, 50, .08);
+}
+.ocr-unavailable { border-style: dashed; background: #fffaf0; }
+.ocr-unavailable p { margin: .45rem 0 0; color: var(--muted); }
+.ocr-capture-tips {
+  display: grid;
+  gap: .35rem;
+  margin: 1rem 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+}
+.ocr-capture-actions, .ocr-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem;
+  align-items: center;
+}
+.ocr-capture-actions label { cursor: pointer; }
+.ocr-preview-card {
+  min-width: 0;
+  margin-top: 1rem;
+  padding: .85rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--cream);
+}
+.ocr-preview-card summary {
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ocr-preview {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  max-height: 540px;
+  margin-top: .75rem;
+  border-radius: 14px;
+  object-fit: contain;
+  background: white;
+}
+.ocr-preview-card > p { color: var(--muted); font-size: .9rem; }
+.ocr-consent {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 18px;
+  background: #f4faf6;
+}
+.ocr-consent-transparency {
+  margin: 0;
+  font-weight: 650;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.ocr-consent-row {
+  display: flex;
+  min-height: 44px;
+  gap: .75rem;
+  align-items: flex-start;
+}
+.ocr-consent-checkbox {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin: .25rem 0 0;
+  accent-color: var(--green-700);
+}
+.ocr-consent-label {
+  min-width: 0;
+  cursor: pointer;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ocr-consent-helper {
+  display: block;
+  color: var(--muted);
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ocr-divergence label {
+  display: flex;
+  gap: .65rem;
+  align-items: flex-start;
+  line-height: 1.45;
+}
+.ocr-divergence input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin-top: .1rem;
+  accent-color: var(--green-700);
+}
+.ocr-session-recovery { margin-top: .75rem; }
+.ocr-session-notice {
+  margin: .75rem 0 0;
+  padding: .8rem 1rem;
+  border-radius: 14px;
+  color: var(--green-800);
+  background: var(--green-50);
+}
+.ocr-processing {
+  display: flex;
+  gap: .9rem;
+  align-items: center;
+  margin: 1rem 0;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--green-50);
+}
+.ocr-processing p { margin: .2rem 0 0; color: var(--muted); }
+.ocr-processing button { min-height: 44px; margin-left: auto; }
+.ocr-spinner {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  border: 3px solid rgba(31, 122, 76, .2);
+  border-top-color: var(--green-700);
+  border-radius: 50%;
+  animation: ocr-spin .9s linear infinite;
+}
+@keyframes ocr-spin { to { transform: rotate(360deg); } }
+.ocr-reading-summary, .ocr-comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: center;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.ocr-reading-summary button { margin-left: auto; }
+.ocr-comparison h3 { width: 100%; margin: 0; }
+.ocr-comparison > div { flex: 1 1 240px; }
+.ocr-reconciliation {
+  margin: 1rem 0 1.25rem;
+  padding: 1rem;
+  border-radius: 18px;
+  background: var(--cream);
+}
+.ocr-reconciliation dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin: 0;
+}
+.ocr-reconciliation dl > div {
+  padding: .75rem;
+  border-radius: 14px;
+  background: white;
+}
+.ocr-reconciliation dt { color: var(--muted); font-size: .82rem; }
+.ocr-reconciliation dd { margin: .25rem 0 0; font-weight: 750; }
+.ocr-reconciled { color: var(--green-800); font-weight: 750; }
+.ocr-divergence {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #e8b75b;
+  border-radius: 14px;
+  background: #fff8e8;
+}
+.ocr-warnings, .ocr-review-reasons { color: #785113; }
+.bill-editor-item--review {
+  border-color: #d99b2b;
+  box-shadow: 0 0 0 3px rgba(217, 155, 43, .1);
+}
+.review-badge {
+  display: inline-flex;
+  margin-left: .55rem;
+  padding: .18rem .5rem;
+  border-radius: 999px;
+  background: #fff1cb;
+  color: #714b08;
+  font-size: .72rem;
+  font-weight: 800;
+}
+.ocr-review-reasons {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: .85rem;
+}
+.ocr-quality-summary { color: var(--muted); font-size: .9rem; }
+
+@media (max-width: 760px) {
+  .entry-method-options, .ocr-reconciliation dl { grid-template-columns: 1fr; }
+  .ocr-capture-actions .button, .ocr-inline-actions .button { width: 100%; }
+  .ocr-processing { align-items: flex-start; flex-wrap: wrap; }
+  .ocr-processing button, .ocr-reading-summary button {
+    width: 100%;
+    margin-left: 0;
+  }
+  .ocr-preview { max-height: 65vh; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocr-spinner { animation-duration: 2s; }
+}

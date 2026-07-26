@@ -1,0 +1,24 @@
+{
+  "establishmentName": "Bar da Praça",
+  "documentType": "receipt",
+  "currency": "BRL",
+  "receiptTotalCents": 6800,
+  "subtotalCents": 6800,
+  "serviceChargeCents": null,
+  "discountCents": null,
+  "overallConfidence": 0.94,
+  "items": [
+    {
+      "sourceText": "2 BURGER 34,00 68,00",
+      "name": "Burger",
+      "quantity": 2,
+      "unitPriceCents": 3400,
+      "totalCents": 6800,
+      "suggestedSplitMode": "unit",
+      "confidence": 0.95,
+      "needsReview": false,
+      "notes": null
+    }
+  ],
+  "warnings": []
+}

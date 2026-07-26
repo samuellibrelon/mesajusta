@@ -10,6 +10,7 @@ import { toBillingProjection, transformRoomSnapshot } from "./room-selectors";
 import {
   MAX_PARTICIPANTS,
   calculateDraftTotal,
+  combineSimpleDuplicateDrafts,
   normalizeDisplayName,
   validateDisplayName,
   validateDraftItems,
@@ -90,6 +91,30 @@ describe("validação de entrada", () => {
 
   it("expõe o limite de oito participantes", () => {
     expect(MAX_PARTICIPANTS).toBe(8);
+  });
+
+  it("combina linhas duplicadas simples sem usar ponto flutuante", () => {
+    const result = combineSimpleDuplicateDrafts([
+      {
+        id: "a",
+        name: "Bebida",
+        splitMode: "unit",
+        quantity: "1",
+        unitPrice: "12,00",
+        totalPrice: "",
+      },
+      {
+        id: "b",
+        name: " bebida ",
+        splitMode: "unit",
+        quantity: "2",
+        unitPrice: "12,00",
+        totalPrice: "",
+      },
+    ]);
+    expect(result.combined).toBe(1);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].quantity).toBe("3");
   });
 });
 
