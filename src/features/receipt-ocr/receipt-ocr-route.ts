@@ -3,6 +3,11 @@ import {
   MAX_PROCESSED_IMAGE_BYTES,
   validateImageBytes,
 } from "./image-validation";
+import {
+  authenticateReceiptRequest,
+  ReceiptAuthenticationError,
+  type ReceiptAuthenticationDependencies,
+} from "./receipt-ocr-auth";
 import type {
   OcrMode,
   ReceiptExtractionProvider,
@@ -46,7 +51,11 @@ export interface OcrAuthenticatedContext {
 
 export interface ReceiptOcrRouteDependencies {
   getConfig(): OcrRouteConfig;
-  authenticate(token: string): Promise<OcrAuthenticatedContext | null>;
+  authentication: ReceiptAuthenticationDependencies;
+  createAuthenticatedContext(
+    accessToken: string,
+    userId: string,
+  ): OcrAuthenticatedContext;
   createProvider(): ReceiptExtractionProvider;
   createSafetyIdentifier(userId: string, salt: string): string | undefined;
   now(): number;
@@ -74,6 +83,9 @@ const errorMessages: Record<ReceiptOcrErrorCode, string> = {
   AUTH_RETRY_FAILED: "Não foi possível restabelecer sua sessão.",
   AUTH_ANONYMOUS_SIGNIN_FAILED:
     "Não foi possível iniciar uma sessão anônima.",
+  AUTH_HEADER_MALFORMED: "O cabeçalho de autenticação é inválido.",
+  AUTH_TOKEN_PROJECT_MISMATCH:
+    "A sessão pertence a uma configuração diferente.",
   IMAGE_REQUIRED: "Selecione uma imagem da comanda.",
   MULTIPLE_IMAGES: "Envie apenas uma imagem por leitura.",
   EMPTY_FILE: "O arquivo está vazio.",
@@ -108,23 +120,15 @@ function json(
   });
 }
 
-function getBearerToken(request: Request): string {
-  const authorization = request.headers.get("authorization") ?? "";
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
-  if (!match?.[1]) {
-    throw new RouteError(
-      "AUTH_SESSION_MISSING",
-      401,
-      errorMessages.AUTH_SESSION_MISSING,
-    );
-  }
-  return match[1];
-}
-
 function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
     value,
   );
+}
+
+function safeDiagnosticRequestId(request: Request): string | null {
+  const value = request.headers.get("x-mesajusta-request-id") ?? "";
+  return isUuid(value) ? value : null;
 }
 
 function mapImageError(error: ImageValidationError): RouteError {
@@ -192,14 +196,24 @@ export function createReceiptOcrPostHandler(
         );
       }
 
-      const token = getBearerToken(request);
-      auth = await dependencies.authenticate(token);
-      if (!auth) {
-        throw new RouteError(
-          "AUTH_TOKEN_INVALID",
-          401,
-          errorMessages.AUTH_TOKEN_INVALID,
+      try {
+        const authenticated = await authenticateReceiptRequest(
+          request,
+          dependencies.authentication,
         );
+        auth = dependencies.createAuthenticatedContext(
+          authenticated.accessToken,
+          authenticated.user.id,
+        );
+      } catch (error) {
+        if (error instanceof ReceiptAuthenticationError) {
+          throw new RouteError(
+            error.code,
+            401,
+            errorMessages[error.code],
+          );
+        }
+        throw error;
       }
 
       const contentLength = Number(request.headers.get("content-length") ?? 0);
@@ -360,29 +374,31 @@ export function createReceiptOcrPostHandler(
 
       if (process.env.NODE_ENV !== "production") {
         const isAuthFailure = routeError.code.startsWith("AUTH_");
-        console.error(
+        console.warn(
           isAuthFailure
             ? "[MesaJusta] Falha segura na autenticação do OCR"
             : "[MesaJusta] Falha segura no OCR",
-          isAuthFailure
-            ? {
-                operation: "receipt_ocr_auth",
-                code: routeError.code,
-                status: routeError.status,
-                stage: "route_authentication",
-                requestId: null,
-                hasSession: routeError.code !== "AUTH_SESSION_MISSING",
-                expiresInSeconds: null,
-                retryAttempt: 0,
-              }
-            : {
-                operation: "receipt_ocr",
-                status: routeError.status,
-                code: routeError.code,
-                provider: "openai",
-                model,
-                attemptId: attempt?.attemptId ?? null,
-              },
+          JSON.stringify(
+            isAuthFailure
+              ? {
+                  operation: "receipt_ocr_auth",
+                  code: routeError.code,
+                  status: routeError.status,
+                  stage: "route_authentication",
+                  requestId: safeDiagnosticRequestId(request),
+                  hasSession: routeError.code !== "AUTH_SESSION_MISSING",
+                  expiresInSeconds: null,
+                  retryAttempt: 0,
+                }
+              : {
+                  operation: "receipt_ocr",
+                  status: routeError.status,
+                  code: routeError.code,
+                  provider: "openai",
+                  model,
+                  attemptId: attempt?.attemptId ?? null,
+                },
+          ),
         );
       }
 

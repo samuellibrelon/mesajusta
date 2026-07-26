@@ -8,6 +8,12 @@ import {
   SupabaseSessionError,
   type FreshAnonymousSession,
 } from "@/lib/supabase/client";
+import {
+  fingerprintAccessToken,
+  getSupabaseProjectRef,
+  inspectJwt,
+} from "@/lib/auth/token-diagnostics";
+import { supabaseConfig } from "@/lib/supabase/config";
 import type {
   OcrMode,
   ReceiptOcrFailure,
@@ -46,7 +52,7 @@ interface AuthDiagnostic {
 
 function logAuthDiagnostic(diagnostic: AuthDiagnostic) {
   if (process.env.NODE_ENV !== "production") {
-    console.error("[MesaJusta] Falha segura na sessão do OCR", diagnostic);
+    console.warn("[MesaJusta] Falha segura na sessão do OCR", diagnostic);
   }
 }
 
@@ -96,6 +102,28 @@ function createRequestBody(input: ExtractReceiptInput): FormData {
   return formData;
 }
 
+async function logClientTokenDiagnostic(
+  accessToken: string,
+  requestId: string,
+) {
+  if (process.env.NODE_ENV === "production") return;
+
+  const diagnostics = inspectJwt(accessToken);
+  console.warn("[MesaJusta] Diagnóstico seguro do JWT enviado", {
+    operation: "receipt_ocr_auth",
+    requestId,
+    tokenFingerprint: await fingerprintAccessToken(accessToken),
+    tokenSegmentCount: diagnostics.tokenSegmentCount,
+    issuerProjectRef: diagnostics.issuerProjectRef,
+    serverProjectRef: getSupabaseProjectRef(supabaseConfig.url),
+    hasSubject: diagnostics.hasSubject,
+    role: diagnostics.role,
+    expiresAt: diagnostics.expiresAt,
+    tokenExpired: diagnostics.tokenExpired,
+    authorizationScheme: "Bearer",
+  });
+}
+
 async function sendRequest(
   input: ExtractReceiptInput,
   accessToken: string,
@@ -105,10 +133,12 @@ async function sendRequest(
   }
 
   try {
+    await logClientTokenDiagnostic(accessToken, input.requestId);
     return await fetch("/api/ocr/receipt", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        "X-MesaJusta-Request-Id": input.requestId,
       },
       body: createRequestBody(input),
       cache: "no-store",

@@ -10,6 +10,25 @@ import { validateAndNormalizeExtraction } from "./receipt-ocr-validation";
 import { MAX_PROCESSED_IMAGE_BYTES } from "./image-validation";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
+const projectRef = "cuillurlawtrznekqyaq";
+
+function jwt(payloadOverrides: Record<string, unknown> = {}) {
+  const encode = (value: object) =>
+    btoa(JSON.stringify(value))
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/g, "");
+  return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
+    iss: `https://${projectRef}.supabase.co/auth/v1`,
+    sub: "anonymous-user",
+    role: "authenticated",
+    exp: 4_102_444_800,
+    is_anonymous: true,
+    ...payloadOverrides,
+  })}.signature`;
+}
+
+const validJwt = jwt();
 
 function jpeg(width = 1200, height = 800): Uint8Array {
   const bytes = new Uint8Array(21);
@@ -23,16 +42,22 @@ function jpeg(width = 1200, height = 800): Uint8Array {
 
 const reserve = vi.fn();
 const finish = vi.fn();
-const authenticate = vi.fn();
+const getUser = vi.fn();
+const createAuthenticatedContext = vi.fn();
 const extract = vi.fn();
+const createProvider = vi.fn(() => ({ name: "openai", extract }));
 
 let config: OcrRouteConfig;
 
 function dependencies(): ReceiptOcrRouteDependencies {
   return {
     getConfig: () => config,
-    authenticate,
-    createProvider: () => ({ name: "openai", extract }),
+    authentication: {
+      serverProjectRef: projectRef,
+      getUser,
+    },
+    createAuthenticatedContext,
+    createProvider,
     createSafetyIdentifier: () => "safe-hash",
     now: () => 1_000,
   };
@@ -54,8 +79,9 @@ function request(options?: {
   form.set("requestId", options?.id ?? requestId);
   const headers = new Headers();
   if (options?.token !== null) {
-    headers.set("Authorization", `Bearer ${options?.token ?? "valid-token"}`);
+    headers.set("Authorization", `Bearer ${options?.token ?? validJwt}`);
   }
+  headers.set("X-MesaJusta-Request-Id", options?.id ?? requestId);
   return new Request("http://localhost/api/ocr/receipt", {
     method: "POST",
     headers,
@@ -69,7 +95,7 @@ async function body(response: Response) {
 
 describe("POST /api/ocr/receipt", () => {
   beforeEach(() => {
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     config = {
       enabled: true,
       apiKeyConfigured: true,
@@ -90,7 +116,12 @@ describe("POST /api/ocr/receipt", () => {
       reserve,
       finish,
     };
-    authenticate.mockReset().mockResolvedValue(context);
+    getUser.mockReset().mockResolvedValue({
+      user: { id: "user-1", isAnonymous: true },
+      error: null,
+    });
+    createAuthenticatedContext.mockReset().mockReturnValue(context);
+    createProvider.mockClear();
     extract.mockReset().mockResolvedValue(
       validateAndNormalizeExtraction(simpleFixture),
     );
@@ -102,19 +133,29 @@ describe("POST /api/ocr/receipt", () => {
     );
     expect(response.status).toBe(401);
     expect(await body(response)).toMatchObject({
-      code: "AUTH_SESSION_MISSING",
+      code: "AUTH_HEADER_MALFORMED",
     });
-    expect(authenticate).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalled();
+    expect(createProvider).not.toHaveBeenCalled();
     expect(extract).not.toHaveBeenCalled();
   });
 
   it("retorna 401 para token inválido", async () => {
-    authenticate.mockResolvedValueOnce(null);
+    getUser.mockResolvedValueOnce({
+      user: null,
+      error: {
+        name: "AuthApiError",
+        code: "bad_jwt",
+        status: 401,
+        message: "invalid JWT",
+      },
+    });
     const response = await createReceiptOcrPostHandler(dependencies())(
       request(),
     );
     expect(response.status).toBe(401);
     expect(await body(response)).toMatchObject({ code: "AUTH_TOKEN_INVALID" });
+    expect(createProvider).not.toHaveBeenCalled();
     expect(extract).not.toHaveBeenCalled();
   });
 

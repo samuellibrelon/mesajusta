@@ -3,7 +3,12 @@ import { createHash } from "node:crypto";
 import { createOpenAiClient } from "@/lib/ai/openai-client";
 import { getOpenAiOcrConfig } from "@/lib/ai/openai-config";
 import { OpenAIReceiptExtractionProvider } from "@/lib/ai/receipt-extraction-provider";
-import { createSupabaseUserClient } from "@/lib/supabase/server";
+import { getSupabaseProjectRef } from "@/lib/auth/token-diagnostics";
+import { supabaseConfig } from "@/lib/supabase/config";
+import {
+  createSupabaseAuthClient,
+  createSupabaseRpcClient,
+} from "@/lib/supabase/server";
 import type {
   OcrAttemptFinish,
   OcrAttemptReservation,
@@ -34,16 +39,39 @@ export const receiptOcrRouteDependencies: ReceiptOcrRouteDependencies = {
     };
   },
 
-  async authenticate(token) {
-    const client = createSupabaseUserClient(token);
-    const {
-      data: { user },
-      error,
-    } = await client.auth.getUser(token);
-    if (error || !user) return null;
+  authentication: {
+    serverProjectRef: getSupabaseProjectRef(supabaseConfig.url),
+    async getUser(accessToken) {
+      const client = createSupabaseAuthClient();
+      const {
+        data: { user },
+        error,
+      } = await client.auth.getUser(accessToken);
+
+      return {
+        user: user
+          ? {
+              id: user.id,
+              isAnonymous: Boolean(user.is_anonymous),
+            }
+          : null,
+        error: error
+          ? {
+              name: error.name,
+              code: error.code,
+              status: error.status,
+              message: error.message,
+            }
+          : null,
+      };
+    },
+  },
+
+  createAuthenticatedContext(accessToken, userId) {
+    const client = createSupabaseRpcClient(accessToken);
 
     return {
-      userId: user.id,
+      userId,
       async reserve(requestId: string, mode: OcrMode) {
         const { data, error: reserveError } = await client.rpc(
           "reserve_ocr_attempt",

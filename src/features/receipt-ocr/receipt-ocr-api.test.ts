@@ -67,6 +67,7 @@ function failureResponse(status: number, code = "UNKNOWN_ERROR") {
 describe("cliente OCR", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     ensureFreshAnonymousSession.mockReset().mockResolvedValue(validSession);
     refreshFreshAnonymousSession
       .mockReset()
@@ -97,9 +98,11 @@ describe("cliente OCR", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0]?.[1]?.headers).toEqual({
       Authorization: "Bearer current-token",
+      "X-MesaJusta-Request-Id": "request-1",
     });
     expect(fetchMock.mock.calls[1]?.[1]?.headers).toEqual({
       Authorization: "Bearer refreshed-token",
+      "X-MesaJusta-Request-Id": "request-1",
     });
     expect(refreshFreshAnonymousSession).toHaveBeenCalledTimes(1);
   });
@@ -178,7 +181,7 @@ describe("cliente OCR", () => {
 
   it("não expõe tokens nem cabeçalhos nos diagnósticos", async () => {
     const consoleMock = vi
-      .spyOn(console, "error")
+      .spyOn(console, "warn")
       .mockImplementation(() => undefined);
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       failureResponse(401, "AUTH_TOKEN_INVALID"),
