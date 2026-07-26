@@ -14,13 +14,24 @@ export class RoomError extends Error {
   constructor(
     public readonly code: string,
     message: string,
+    public readonly technicalMessage: string = message,
+    public readonly details: string | null = null,
+    public readonly hint: string | null = null,
+    public readonly supabaseCode: string | null = code,
   ) {
     super(message);
     this.name = "RoomError";
   }
 }
 
-function mapSupabaseError(error: { message: string; code?: string }): RoomError {
+export interface SupabaseErrorData {
+  code?: string;
+  message: string;
+  details?: string | null;
+  hint?: string | null;
+}
+
+export function mapSupabaseError(error: SupabaseErrorData): RoomError {
   const known: Record<string, string> = {
     ROOM_NOT_FOUND: "Não encontramos uma mesa com esse código.",
     ROOM_EXPIRED: "Essa mesa expirou e não aceita novas alterações.",
@@ -42,6 +53,10 @@ function mapSupabaseError(error: { message: string; code?: string }): RoomError 
   return new RoomError(
     code,
     known[code] ?? "Não foi possível concluir a operação. Tente novamente.",
+    error.message,
+    error.details ?? null,
+    error.hint ?? null,
+    error.code ?? null,
   );
 }
 
@@ -49,9 +64,22 @@ async function callRpc<T>(
   client: SupabaseClient,
   name: string,
   args: Record<string, unknown>,
+  safeContext?: Record<string, string | number | boolean>,
 ): Promise<T> {
   const { data, error } = await client.rpc(name, args);
-  if (error) throw mapSupabaseError(error);
+  if (error) {
+    if (process.env.NODE_ENV !== "production") {
+      console.error("[MesaJusta] Falha em RPC do Supabase", {
+        operation: name,
+        code: error.code,
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+        context: safeContext,
+      });
+    }
+    throw mapSupabaseError(error);
+  }
   return data as T;
 }
 
@@ -137,20 +165,36 @@ export async function setMyUnitAllocation(
   itemId: string,
   desiredQuantity: number,
 ): Promise<void> {
-  await callRpc(getSupabaseBrowserClient(), "set_my_unit_allocation", {
-    item_id: itemId,
-    desired_quantity: desiredQuantity,
-  });
+  await callRpc(
+    getSupabaseBrowserClient(),
+    "set_my_unit_allocation",
+    {
+      p_item_id: itemId,
+      p_desired_quantity: desiredQuantity,
+    },
+    {
+      itemId,
+      desiredQuantity,
+    },
+  );
 }
 
 export async function setMySharedSelection(
   itemId: string,
   selected: boolean,
 ): Promise<void> {
-  await callRpc(getSupabaseBrowserClient(), "set_my_shared_selection", {
-    item_id: itemId,
-    selected,
-  });
+  await callRpc(
+    getSupabaseBrowserClient(),
+    "set_my_shared_selection",
+    {
+      p_item_id: itemId,
+      p_selected: selected,
+    },
+    {
+      itemId,
+      selected,
+    },
+  );
 }
 
 export async function removeRoomParticipant(
