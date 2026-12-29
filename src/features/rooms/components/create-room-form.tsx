@@ -12,6 +12,7 @@ import {
   firstPendingReviewId,
   focusPendingReviewElement,
   getServiceChargeSummary,
+  hasUnacceptedDifference,
   pendingReviewCount,
 } from "@/features/receipt-ocr/receipt-review";
 import {
@@ -211,11 +212,7 @@ export function CreateRoomForm({
       nextErrors.ocrReview =
         "Confirme todos os itens destacados antes de criar a mesa.";
     }
-    if (
-      reconciliation?.differenceCents !== null &&
-      reconciliation?.differenceCents !== 0 &&
-      !differenceAccepted
-    ) {
+    if (hasUnacceptedDifference(reconciliation, differenceAccepted)) {
       nextErrors.ocrDifference =
         "Confirme que revisou a diferença antes de continuar.";
     }

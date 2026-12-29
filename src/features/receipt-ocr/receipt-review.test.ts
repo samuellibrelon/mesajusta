@@ -13,6 +13,7 @@ import {
   excludeDraftFromReview,
   firstPendingReviewId,
   focusPendingReviewElement,
+  hasUnacceptedDifference,
   pendingReviewCount,
 } from "./receipt-review";
 import type {
@@ -218,6 +219,20 @@ describe("revisão explícita dos itens OCR", () => {
         differenceAccepted: false,
       }),
     ).toBe(true);
+  });
+
+  it("cadastro manual, sem leitura, não exige confirmar diferença", () => {
+    expect(hasUnacceptedDifference(null, false)).toBe(false);
+  });
+
+  it("só exige confirmação quando há diferença conhecida", () => {
+    const { items } = serviceState();
+    const divergent = reconcileReceiptDrafts(items, 1);
+    expect(hasUnacceptedDifference(divergent, false)).toBe(true);
+    expect(hasUnacceptedDifference(divergent, true)).toBe(false);
+    expect(
+      hasUnacceptedDifference(reconcileReceiptDrafts(items, null), false),
+    ).toBe(false);
   });
 
   it("14. campos inválidos continuam bloqueando", () => {

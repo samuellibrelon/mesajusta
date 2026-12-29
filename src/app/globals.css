@@ -729,7 +729,7 @@ button:focus-visible, input:focus-visible {
   display: grid;
   grid-template-columns: 1.5fr .8fr .65fr .9fr;
   gap: .8rem;
-  padding: 1.2rem;
+  padding: 2rem 1.2rem 1.2rem;
   border: 1px solid #e0e8e2;
   border-radius: 13px;
   background: #fafcf9;

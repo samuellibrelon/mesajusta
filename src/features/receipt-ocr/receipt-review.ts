@@ -90,6 +90,15 @@ export function excludeDraftFromReview(
   };
 }
 
+/** Sem leitura (cadastro manual) ou sem total detectado, não há o que confirmar. */
+export function hasUnacceptedDifference(
+  reconciliation: ReceiptReconciliation | null,
+  differenceAccepted: boolean,
+): boolean {
+  const differenceCents = reconciliation?.differenceCents ?? null;
+  return differenceCents !== null && differenceCents !== 0 && !differenceAccepted;
+}
+
 export function canSubmitReviewedDraft(input: {
   fieldsValid: boolean;
   review: readonly DraftReviewMeta[];
@@ -99,15 +108,10 @@ export function canSubmitReviewedDraft(input: {
 }): boolean {
   if (!input.fieldsValid) return false;
   if (pendingReviewCount(input.review, input.items) > 0) return false;
-  if (
-    input.reconciliation &&
-    input.reconciliation.differenceCents !== null &&
-    input.reconciliation?.differenceCents !== 0 &&
-    !input.differenceAccepted
-  ) {
-    return false;
-  }
-  return true;
+  return !hasUnacceptedDifference(
+    input.reconciliation,
+    input.differenceAccepted,
+  );
 }
 
 interface ReviewFocusTarget {
