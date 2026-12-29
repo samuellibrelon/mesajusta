@@ -9,7 +9,7 @@ vi.mock("@supabase/supabase-js", () => ({ createClient }));
 vi.mock("./config", () => ({
   isSupabaseConfigured: () => true,
   supabaseConfig: {
-    url: "https://cuillurlawtrznekqyaq.supabase.co",
+    url: "https://exampleprojectref000.supabase.co",
     publishableKey: "sb_publishable_test",
   },
 }));
@@ -28,7 +28,7 @@ describe("cliente Supabase server-side", () => {
     createSupabaseAuthClient();
 
     expect(createClient).toHaveBeenCalledExactlyOnceWith(
-      "https://cuillurlawtrznekqyaq.supabase.co",
+      "https://exampleprojectref000.supabase.co",
       "sb_publishable_test",
       {
         auth: {
@@ -47,7 +47,7 @@ describe("cliente Supabase server-side", () => {
     createSupabaseRpcClient("user-jwt");
 
     expect(createClient).toHaveBeenCalledWith(
-      "https://cuillurlawtrznekqyaq.supabase.co",
+      "https://exampleprojectref000.supabase.co",
       "sb_publishable_test",
       expect.objectContaining({
         global: {
