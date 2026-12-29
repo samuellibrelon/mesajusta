@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("./config", () => ({
   isSupabaseConfigured: () => true,
   supabaseConfig: {
-    url: "https://cuillurlawtrznekqyaq.supabase.co",
+    url: "https://exampleprojectref000.supabase.co",
     publishableKey: "sb_publishable_test",
   },
 }));
@@ -18,7 +18,7 @@ function matchingProjectJwt() {
       .replace(/\//g, "_")
       .replace(/=+$/g, "");
   return `${encode({ alg: "HS256", typ: "JWT" })}.${encode({
-    iss: "https://cuillurlawtrznekqyaq.supabase.co/auth/v1",
+    iss: "https://exampleprojectref000.supabase.co/auth/v1",
     sub: "anonymous-user",
     role: "authenticated",
     exp: 4_102_444_800,
@@ -58,7 +58,7 @@ describe("getUser server-side com fetch mockado", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const headers = new Headers(init.headers);
     expect(url).toBe(
-      "https://cuillurlawtrznekqyaq.supabase.co/auth/v1/user",
+      "https://exampleprojectref000.supabase.co/auth/v1/user",
     );
     expect(headers.get("apikey")).toBe("sb_publishable_test");
     expect(headers.get("authorization")).toBe(`Bearer ${accessToken}`);
