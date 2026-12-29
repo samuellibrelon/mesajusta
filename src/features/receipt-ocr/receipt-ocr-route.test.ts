@@ -190,6 +190,40 @@ describe("POST /api/ocr/receipt", () => {
     expect(await body(response)).toMatchObject({ code: "IMAGE_TOO_LARGE" });
   });
 
+  it("reconhece o limite por usuário no formato de erro da RPC", async () => {
+    reserve.mockRejectedValueOnce({
+      code: "P0001",
+      message: "OCR_RATE_LIMITED",
+      details: null,
+      hint: null,
+    });
+    const response = await createReceiptOcrPostHandler(dependencies())(
+      request(),
+    );
+    expect(response.status).toBe(429);
+    expect(await body(response)).toMatchObject({ code: "RATE_LIMITED" });
+  });
+
+  it("retorna 429 no limite global sem chamar o provedor", async () => {
+    reserve.mockRejectedValueOnce({
+      code: "P0001",
+      message: "OCR_GLOBAL_LIMIT_REACHED",
+      details: null,
+      hint: null,
+    });
+    const response = await createReceiptOcrPostHandler(dependencies())(
+      request(),
+    );
+    expect(response.status).toBe(429);
+    expect(await body(response)).toMatchObject({
+      code: "GLOBAL_LIMIT_REACHED",
+      message: expect.stringContaining("manualmente"),
+    });
+    expect(createProvider).not.toHaveBeenCalled();
+    expect(extract).not.toHaveBeenCalled();
+    expect(finish).not.toHaveBeenCalled();
+  });
+
   it("retorna 429 quando a reserva atinge o limite", async () => {
     reserve.mockRejectedValueOnce(new Error("OCR_RATE_LIMITED"));
     const response = await createReceiptOcrPostHandler(dependencies())(

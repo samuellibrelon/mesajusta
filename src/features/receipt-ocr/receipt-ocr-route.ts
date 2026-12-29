@@ -1,3 +1,4 @@
+import { captchaErrorMessages } from "@/lib/captcha/captcha";
 import {
   ImageValidationError,
   MAX_PROCESSED_IMAGE_BYTES,
@@ -83,6 +84,7 @@ const errorMessages: Record<ReceiptOcrErrorCode, string> = {
   AUTH_RETRY_FAILED: "Não foi possível restabelecer sua sessão.",
   AUTH_ANONYMOUS_SIGNIN_FAILED:
     "Não foi possível iniciar uma sessão anônima.",
+  ...captchaErrorMessages,
   AUTH_HEADER_MALFORMED: "O cabeçalho de autenticação é inválido.",
   AUTH_TOKEN_PROJECT_MISMATCH:
     "A sessão pertence a uma configuração diferente.",
@@ -97,6 +99,8 @@ const errorMessages: Record<ReceiptOcrErrorCode, string> = {
   INVALID_REQUEST_ID: "A identificação da solicitação é inválida.",
   INVALID_MODE: "O modo de leitura é inválido.",
   RATE_LIMITED: "Você atingiu o limite de leituras. Tente novamente mais tarde.",
+  GLOBAL_LIMIT_REACHED:
+    "As leituras por imagem de hoje se esgotaram. Você pode cadastrar os itens manualmente e criar a mesa normalmente.",
   REQUEST_IN_PROGRESS: "Esta imagem já está sendo processada.",
   OCR_TIMEOUT: "A leitura demorou demais. Tente novamente.",
   PROVIDER_UNAVAILABLE: "O serviço de leitura está indisponível no momento.",
@@ -129,6 +133,12 @@ function isUuid(value: string): boolean {
 function safeDiagnosticRequestId(request: Request): string | null {
   const value = request.headers.get("x-mesajusta-request-id") ?? "";
   return isUuid(value) ? value : null;
+}
+
+/** Erros de RPC do Supabase são objetos comuns, não instâncias de Error. */
+function readErrorMessage(error: unknown): string {
+  const message = (error as { message?: unknown } | null)?.message;
+  return typeof message === "string" ? message : "";
 }
 
 function mapImageError(error: ImageValidationError): RouteError {
@@ -284,7 +294,14 @@ export function createReceiptOcrPostHandler(
       try {
         attempt = await auth.reserve(requestId, mode);
       } catch (error) {
-        const message = error instanceof Error ? error.message : "";
+        const message = readErrorMessage(error);
+        if (message.includes("OCR_GLOBAL_LIMIT_REACHED")) {
+          throw new RouteError(
+            "GLOBAL_LIMIT_REACHED",
+            429,
+            errorMessages.GLOBAL_LIMIT_REACHED,
+          );
+        }
         if (message.includes("OCR_RATE_LIMITED")) {
           throw new RouteError(
             "RATE_LIMITED",

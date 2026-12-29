@@ -2,6 +2,8 @@
 
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { CaptchaField } from "@/components/captcha/captcha-field";
+import { useCaptcha } from "@/components/captcha/use-captcha";
 import { formatCurrency } from "@/lib/billing/currency";
 import { BillItemsEditor } from "./bill-items-editor";
 import { ReceiptOcrFlow } from "@/features/receipt-ocr/components/receipt-ocr-flow";
@@ -50,6 +52,7 @@ export function CreateRoomForm({
   ocrAvailability: OcrAvailability;
 }) {
   const router = useRouter();
+  const captcha = useCaptcha();
   const [hostName, setHostName] = useState("");
   const [establishmentName, setEstablishmentName] = useState("");
   const [items, setItems] = useState<DraftRoomItem[]>([{ ...initialDraft }]);
@@ -238,10 +241,13 @@ export function CreateRoomForm({
     setSubmitting(true);
     setSubmitError("");
     try {
-      const result = await createRoom(
-        normalizeDisplayName(hostName),
-        establishmentName.trim().replace(/\s+/g, " "),
-        itemValidation.items,
+      const result = await captcha.run((captchaToken) =>
+        createRoom(
+          normalizeDisplayName(hostName),
+          establishmentName.trim().replace(/\s+/g, " "),
+          itemValidation.items,
+          captchaToken,
+        ),
       );
       router.push(`/mesa/${result.code}`);
     } catch (error) {
@@ -322,10 +328,18 @@ export function CreateRoomForm({
         </div>
       </section>
 
+      <CaptchaField
+        state={captcha.state}
+        dispatch={captcha.dispatch}
+        widgetRef={captcha.widgetRef}
+        onRetry={captcha.reset}
+      />
+
       {entryMode === "ocr" ? (
         <ReceiptOcrFlow
           availability={ocrAvailability}
           extraction={extraction}
+          runWithCaptcha={captcha.run}
           onExtraction={applyExtraction}
           onDiscard={discardOcr}
         />

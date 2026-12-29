@@ -2272,3 +2272,24 @@ h1 {
     transition: none;
   }
 }
+
+.captcha-field {
+  display: grid;
+  gap: .6rem;
+  min-width: 0;
+}
+
+.captcha-field > strong { font-size: .8rem; }
+
+.captcha-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1.5;
+}
+
+.demo-intro-link {
+  color: var(--green-800);
+  font-weight: 700;
+  text-decoration: underline;
+}

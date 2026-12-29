@@ -69,7 +69,8 @@ O site, `/demo`, as salas e o cadastro manual continuam funcionando.
 ## Migration, tabela e rate limits
 
 A migration `20260726230000_create_ocr_attempt_limits.sql` cria `ocr_attempts`
-e as RPCs. Revise e aplique:
+e as RPCs. A migration `20261229230000_add_global_ocr_limit.sql` acrescenta o
+limite global. Revise e aplique:
 
 ```bash
 npx supabase db push --dry-run
@@ -80,6 +81,26 @@ Cada usuário anônimo pode reservar:
 
 - 5 tentativas por hora;
 - 20 tentativas em 24 horas.
+
+Como o login é anônimo, um robô poderia criar usuários para zerar esses limites.
+Por isso há também um limite global de 50 reservas em 24 horas, somando todos os
+usuários. Um advisory lock de transação, obtido sempre depois do lock por
+usuário, impede que reservas simultâneas ultrapassem o total. Reservas que
+falham depois também contam.
+
+| Situação | HTTP | Código |
+| --- | --- | --- |
+| Limite do usuário | 429 | `RATE_LIMITED` |
+| Limite global | 429 | `GLOBAL_LIMIT_REACHED` |
+
+Nos dois casos a OpenAI não é chamada e o cadastro manual continua disponível.
+Para mudar o limite global, crie uma nova migration que redefina
+`reserve_ocr_attempt`.
+
+O CAPTCHA no login anônimo complementa esse limite. A ordem de ativação está em
+[Configuração do Supabase](supabase-setup.md#11-ativar-a-proteção-contra-robôs):
+widget na Cloudflare, site key na hospedagem, migration e deploy, CAPTCHA no
+Supabase e, por fim, teste em janela anônima.
 
 Um `requestId` UUID é único por usuário. Repeti-lo não cria outra reserva nem
 dispara automaticamente uma segunda leitura.

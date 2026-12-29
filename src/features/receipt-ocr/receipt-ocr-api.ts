@@ -1,5 +1,6 @@
 "use client";
 
+import { captchaErrorMessages, isCaptchaErrorCode } from "@/lib/captcha/captcha";
 import {
   ensureFreshAnonymousSession,
   getSupabaseBrowserClient,
@@ -37,6 +38,7 @@ export interface ExtractReceiptInput {
   mode: OcrMode;
   requestId: string;
   signal: AbortSignal;
+  captchaToken?: string;
 }
 
 interface AuthDiagnostic {
@@ -73,8 +75,9 @@ function authError(
     error instanceof SupabaseSessionError
       ? error.code
       : "AUTH_TOKEN_INVALID";
-  const message =
-    code === "AUTH_ANONYMOUS_SIGNIN_FAILED"
+  const message = isCaptchaErrorCode(code)
+    ? captchaErrorMessages[code]
+    : code === "AUTH_ANONYMOUS_SIGNIN_FAILED"
       ? "Não foi possível iniciar sua sessão. Tente novamente."
       : "Não foi possível restabelecer sua sessão. Tente novamente.";
 
@@ -87,7 +90,8 @@ function authError(
     hasSession:
       diagnostic?.hasSession ??
       (code !== "AUTH_SESSION_MISSING" &&
-        code !== "AUTH_ANONYMOUS_SIGNIN_FAILED"),
+        code !== "AUTH_ANONYMOUS_SIGNIN_FAILED" &&
+        !isCaptchaErrorCode(code)),
     expiresInSeconds: null,
     retryAttempt: diagnostic?.retryAttempt ?? 0,
   });
@@ -166,7 +170,7 @@ export async function extractReceipt(
   const client = getSupabaseBrowserClient();
   let session: FreshAnonymousSession;
   try {
-    session = await ensureFreshAnonymousSession(client);
+    session = await ensureFreshAnonymousSession(client, input.captchaToken);
   } catch (error) {
     throw authError(error, input.requestId);
   }
@@ -241,9 +245,11 @@ export async function extractReceipt(
   return payload;
 }
 
-export async function restoreReceiptOcrSession(): Promise<void> {
+export async function restoreReceiptOcrSession(
+  captchaToken?: string,
+): Promise<void> {
   try {
-    await recoverAnonymousSession(getSupabaseBrowserClient());
+    await recoverAnonymousSession(getSupabaseBrowserClient(), captchaToken);
   } catch (error) {
     throw authError(error, "manual-session-recovery", {
       stage: "manual_recovery",

@@ -31,8 +31,8 @@ senha do banco ou qualquer credencial administrativa para variáveis
 
 Cada navegador passa a receber um `auth.uid()` próprio, preservado pela sessão
 oficial do Supabase. O MesaJusta não armazena tokens manualmente. Antes de uma
-abertura pública ampla, configure CAPTCHA e rate limiting para reduzir abuso de
-criação de usuários e salas.
+abertura pública ampla, ative o CAPTCHA seguindo a
+[seção 11](#11-ativar-a-proteção-contra-robôs).
 
 ## 4. Executar as migrations
 
@@ -145,8 +145,43 @@ As funções `SECURITY DEFINER` fixam explicitamente o `search_path`, validam
 políticas no **SQL Editor** e use o **Policy Advisor** do Supabase após aplicar
 as migrations.
 
+## 11. Ativar a proteção contra robôs
+
+O Cloudflare Turnstile protege a criação de sessões anônimas. O widget aparece
+em `/criar-mesa` e `/entrar` somente quando o navegador ainda não tem sessão;
+usar ou renovar uma sessão existente não pede verificação.
+
+Siga esta ordem. Ativar o CAPTCHA no Supabase antes de publicar o código com a
+site key bloqueia todos os novos visitantes.
+
+1. Na Cloudflare, crie um widget Turnstile para `mesajusta.com.br` e
+   `localhost`.
+2. Na hospedagem, configure `NEXT_PUBLIC_TURNSTILE_SITE_KEY` com a site key. A
+   variável entra no bundle durante o build, então só vale após um novo deploy.
+3. Aplique a migration `20261229230000_add_global_ocr_limit.sql` e publique o
+   código.
+4. Só então, no Supabase, abra as configurações de proteção contra bots do
+   Authentication, ative o CAPTCHA, escolha Turnstile e informe a Secret Key.
+5. Em uma janela anônima, teste criar mesa, entrar em mesa e ler comanda. Use
+   uma janela nova para cada teste, porque a primeira sessão dispensa os demais.
+
+A Secret Key fica somente no painel do Supabase. Não a coloque no código, em
+arquivos `.env`, na hospedagem ou em logs.
+
+Para desligar, desative primeiro o CAPTCHA no Supabase e depois remova a site
+key e publique novamente.
+
+Com o CAPTCHA ativo no Supabase, o desenvolvimento local que usa o mesmo projeto
+também precisa da site key em `.env.local`.
+
 ## Solução de problemas
 
+- **"A verificação de segurança não foi aceita":** confirme que a site key e a
+  Secret Key são do mesmo widget e que o domínio está autorizado na Cloudflare.
+  O erro também aparece se o CAPTCHA estiver ativo no Supabase e o código
+  publicado não tiver a site key.
+- **O widget não carrega:** confira a conexão e bloqueadores de conteúdo que
+  impeçam `challenges.cloudflare.com`.
 - **Configuração necessária:** confirme os nomes das variáveis e reinicie o
   servidor.
 - **Anonymous sign-ins are disabled:** habilite o provedor anônimo.

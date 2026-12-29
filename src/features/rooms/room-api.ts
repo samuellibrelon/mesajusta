@@ -1,4 +1,5 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { captchaErrorMessages, isCaptchaErrorCode } from "@/lib/captcha/captcha";
 import { ensureAnonymousUser, getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { normalizeRoomCode } from "@/lib/room-code";
 import { transformRoomSnapshot } from "./room-selectors";
@@ -83,13 +84,29 @@ async function callRpc<T>(
   return data as T;
 }
 
+async function ensureRoomUser(
+  client: SupabaseClient,
+  captchaToken?: string,
+): Promise<void> {
+  try {
+    await ensureAnonymousUser(client, captchaToken);
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    if (isCaptchaErrorCode(code)) {
+      throw new RoomError(code, captchaErrorMessages[code]);
+    }
+    throw error;
+  }
+}
+
 export async function createRoom(
   hostDisplayName: string,
   establishmentName: string,
   items: RoomItemInput[],
+  captchaToken?: string,
 ): Promise<RoomCreationResult> {
   const client = getSupabaseBrowserClient();
-  await ensureAnonymousUser(client);
+  await ensureRoomUser(client, captchaToken);
   return callRpc<RoomCreationResult>(client, "create_room_with_items", {
     host_display_name: hostDisplayName,
     establishment_name: establishmentName || null,
@@ -100,9 +117,10 @@ export async function createRoom(
 export async function joinRoom(
   roomCode: string,
   displayName: string,
+  captchaToken?: string,
 ): Promise<JoinRoomResult> {
   const client = getSupabaseBrowserClient();
-  await ensureAnonymousUser(client);
+  await ensureRoomUser(client, captchaToken);
   return callRpc<JoinRoomResult>(client, "join_room", {
     room_code: normalizeRoomCode(roomCode),
     display_name: displayName,
