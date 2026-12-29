@@ -2,12 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { CaptchaField } from "@/components/captcha/captcha-field";
+import { useCaptcha } from "@/components/captcha/use-captcha";
 import { formatRoomCode, isValidRoomCode, normalizeRoomCode } from "@/lib/room-code";
 import { joinRoom, RoomError } from "../room-api";
 import { normalizeDisplayName, validateDisplayName } from "../room-validation";
 
 export function JoinRoomForm({ initialCode }: { initialCode: string }) {
   const router = useRouter();
+  const captcha = useCaptcha();
   const [code, setCode] = useState(formatRoomCode(initialCode));
   const [name, setName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -30,9 +33,12 @@ export function JoinRoomForm({ initialCode }: { initialCode: string }) {
     setSubmitting(true);
     setSubmitError("");
     try {
-      const result = await joinRoom(
-        normalizeRoomCode(code),
-        normalizeDisplayName(name),
+      const result = await captcha.run((captchaToken) =>
+        joinRoom(
+          normalizeRoomCode(code),
+          normalizeDisplayName(name),
+          captchaToken,
+        ),
       );
       router.push(`/mesa/${result.code}`);
     } catch (error) {
@@ -86,6 +92,12 @@ export function JoinRoomForm({ initialCode }: { initialCode: string }) {
         />
         {errors.name ? <span id="display-name-error" className="field-error">{errors.name}</span> : null}
       </div>
+      <CaptchaField
+        state={captcha.state}
+        dispatch={captcha.dispatch}
+        widgetRef={captcha.widgetRef}
+        onRetry={captcha.reset}
+      />
       <button className="button button--primary" type="submit" disabled={submitting}>
         {submitting ? "Entrando…" : "Entrar na mesa"}
       </button>

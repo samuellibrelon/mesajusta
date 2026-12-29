@@ -174,8 +174,12 @@ export function DemoApp() {
             <span className="local-badge"><span aria-hidden="true">●</span> Demonstração local</span>
             <h1 id="demo-title">Divida a conta com a mesa.</h1>
             <p>
-              Esta versão simula a divisão em um único dispositivo. Salas por QR
-              Code e colaboração em tempo real serão adicionadas futuramente.
+              Esta versão simula a divisão em um único dispositivo. Para dividir
+              em tempo real, com convite por QR Code,{" "}
+              <Link className="demo-intro-link" href="/criar-mesa">
+                crie uma mesa
+              </Link>
+              .
             </p>
           </div>
           <div className="storage-status" role="status" aria-live="polite">

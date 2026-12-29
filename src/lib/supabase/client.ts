@@ -1,5 +1,10 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import {
+  captchaErrorMessages,
+  isCaptchaEnabled,
+  type CaptchaErrorCode,
+} from "@/lib/captcha/captcha";
 import { isSupabaseConfigured, supabaseConfig } from "./config";
 
 let browserClient: SupabaseClient | null = null;
@@ -11,7 +16,8 @@ export type SupabaseSessionErrorCode =
   | "AUTH_SESSION_MISSING"
   | "AUTH_SESSION_REFRESH_FAILED"
   | "AUTH_TOKEN_INVALID"
-  | "AUTH_ANONYMOUS_SIGNIN_FAILED";
+  | "AUTH_ANONYMOUS_SIGNIN_FAILED"
+  | CaptchaErrorCode;
 
 export class SupabaseSessionError extends Error {
   constructor(
@@ -76,8 +82,25 @@ function validateSession(
 
 async function signInAnonymously(
   client: SupabaseClient,
+  captchaToken?: string,
 ): Promise<FreshAnonymousSession> {
-  const { data, error } = await client.auth.signInAnonymously();
+  if (isCaptchaEnabled() && !captchaToken) {
+    throw new SupabaseSessionError(
+      "AUTH_CAPTCHA_REQUIRED",
+      captchaErrorMessages.AUTH_CAPTCHA_REQUIRED,
+    );
+  }
+
+  const { data, error } = await client.auth.signInAnonymously(
+    captchaToken ? { options: { captchaToken } } : undefined,
+  );
+  if (error?.code === "captcha_failed") {
+    throw new SupabaseSessionError(
+      "AUTH_CAPTCHA_FAILED",
+      captchaErrorMessages.AUTH_CAPTCHA_FAILED,
+      error,
+    );
+  }
   if (error || !data.session) {
     throw new SupabaseSessionError(
       "AUTH_ANONYMOUS_SIGNIN_FAILED",
@@ -127,10 +150,11 @@ async function readStoredSession(client: SupabaseClient) {
 
 export function ensureFreshAnonymousSession(
   client = getSupabaseBrowserClient(),
+  captchaToken?: string,
 ): Promise<FreshAnonymousSession> {
   return shareSessionOperation(async () => {
     const session = await readStoredSession(client);
-    if (!session) return signInAnonymously(client);
+    if (!session) return signInAnonymously(client, captchaToken);
 
     const expiresAt = session.expires_at ?? 0;
     const nowSeconds = Math.floor(Date.now() / 1000);
@@ -159,17 +183,21 @@ export function refreshFreshAnonymousSession(
 
 export function recoverAnonymousSession(
   client = getSupabaseBrowserClient(),
+  captchaToken?: string,
 ): Promise<FreshAnonymousSession> {
   return shareSessionOperation(async () => {
     const session = await readStoredSession(client);
-    return session ? refreshSession(client) : signInAnonymously(client);
+    return session
+      ? refreshSession(client)
+      : signInAnonymously(client, captchaToken);
   });
 }
 
 export async function ensureAnonymousUser(
   client = getSupabaseBrowserClient(),
+  captchaToken?: string,
 ): Promise<User> {
-  const session = await ensureFreshAnonymousSession(client);
+  const session = await ensureFreshAnonymousSession(client, captchaToken);
   const {
     data: { user },
     error: userError,

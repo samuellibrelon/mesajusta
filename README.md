@@ -69,6 +69,16 @@ NEXT_PUBLIC_SUPABASE_URL=https://SEU_PROJETO.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=SUA_CHAVE_PUBLICAVEL
 ```
 
+Variável pública do CAPTCHA (opcional; sem ela, o login anônimo não pede
+verificação):
+
+```dotenv
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+```
+
+A Secret Key do Turnstile é configurada somente no painel do Supabase. Siga a
+[ordem de ativação](docs/supabase-setup.md#11-ativar-a-proteção-contra-robôs).
+
 Variáveis server-side do OCR:
 
 ```dotenv
@@ -145,7 +155,11 @@ informação e nunca vira item negativo.
 `ocr_attempts` registra somente metadados operacionais. Limites iniciais:
 
 - 5 tentativas por hora;
-- 20 tentativas em 24 horas.
+- 20 tentativas em 24 horas;
+- 50 tentativas em 24 horas somando todos os usuários.
+
+Ao atingir o limite global, a rota responde 429 sem chamar a OpenAI e sugere o
+cadastro manual.
 
 Imagem, Base64, texto extraído, produtos, preços, total, token e IP não são
 armazenados. O fallback avançado é opcional, explícito e conta como nova
@@ -187,6 +201,7 @@ docs/
 - chave OpenAI somente no servidor;
 - autenticação anônima validada novamente na rota;
 - identificador de segurança pseudonimizado com SHA-256;
+- CAPTCHA Cloudflare Turnstile opcional para criar sessões anônimas;
 - RLS habilitado;
 - escritas diretas em `ocr_attempts` revogadas;
 - texto da imagem tratado como entrada não confiável;
@@ -217,7 +232,8 @@ docs/
 - sem pagamentos, Pix ou cartão
 - sem login permanente, painel de restaurante ou integração POS
 - sem analytics ou observabilidade externa
-- CAPTCHA e proteção antiabuso ainda precisam evoluir para grande escala
+- o limite global de OCR é compartilhado: abuso pode esgotar as leituras do dia,
+  mas o cadastro manual continua disponível
 
 ## Próximas etapas
 

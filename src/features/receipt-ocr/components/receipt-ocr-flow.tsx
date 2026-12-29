@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import type { RunWithCaptcha } from "@/components/captcha/use-captcha";
 import { formatCurrency } from "@/lib/billing/currency";
 import {
   extractReceipt,
@@ -40,6 +41,8 @@ const recoverableAuthCodes = new Set([
 interface ReceiptOcrFlowProps {
   availability: OcrAvailability;
   extraction: ReceiptExtraction | null;
+  /** Compartilha o widget de CAPTCHA do formulário de criação. */
+  runWithCaptcha: RunWithCaptcha;
   onExtraction(result: ReceiptOcrSuccess): void;
   onDiscard(): void;
 }
@@ -47,6 +50,7 @@ interface ReceiptOcrFlowProps {
 export function ReceiptOcrFlow({
   availability,
   extraction,
+  runWithCaptcha,
   onExtraction,
   onDiscard,
 }: ReceiptOcrFlowProps) {
@@ -138,12 +142,15 @@ export function ReceiptOcrFlow({
     setAuthRecoveryNeeded(false);
     setCanTryAdvanced(false);
     try {
-      const result = await extractReceipt({
-        image: prepared.file,
-        mode,
-        requestId: crypto.randomUUID(),
-        signal: nextController.signal,
-      });
+      const result = await runWithCaptcha((captchaToken) =>
+        extractReceipt({
+          image: prepared.file,
+          mode,
+          requestId: crypto.randomUUID(),
+          signal: nextController.signal,
+          captchaToken,
+        }),
+      );
       if (mode === "advanced" && extraction) setCandidate(result);
       else onExtraction(result);
       setCanTryAdvanced(
@@ -172,7 +179,7 @@ export function ReceiptOcrFlow({
     setError("");
     setSessionNotice("");
     try {
-      await restoreReceiptOcrSession();
+      await runWithCaptcha(restoreReceiptOcrSession);
       setAuthRecoveryNeeded(false);
       setSessionNotice(
         "Sessão restabelecida. Você já pode iniciar a leitura novamente.",

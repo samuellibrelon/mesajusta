@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpcMock } = vi.hoisted(() => ({
+const { ensureAnonymousUser, rpcMock } = vi.hoisted(() => ({
+  ensureAnonymousUser: vi.fn(),
   rpcMock: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase/client", () => ({
-  ensureAnonymousUser: vi.fn(),
+  ensureAnonymousUser,
   getSupabaseBrowserClient: () => ({
     rpc: rpcMock,
   }),
 }));
 
 import {
+  createRoom,
+  joinRoom,
   mapSupabaseError,
   setMySharedSelection,
   setMyUnitAllocation,
@@ -125,4 +128,39 @@ describe("diagnóstico de erros do Supabase", () => {
     });
     consoleError.mockRestore();
   });
+});
+
+describe("CAPTCHA ao criar e entrar em mesas", () => {
+  const operations = [
+    ["createRoom", (token?: string) => createRoom("Ana", "", [], token)],
+    ["joinRoom", (token?: string) => joinRoom("ABCD7K9M", "Ana", token)],
+  ] as const;
+
+  beforeEach(() => {
+    ensureAnonymousUser.mockReset().mockResolvedValue({ id: "user-1" });
+    rpcMock.mockReset().mockResolvedValue({ data: {}, error: null });
+  });
+
+  it.each(operations)("%s repassa o token", async (_name, operation) => {
+    await operation("captcha-token");
+    expect(ensureAnonymousUser).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      "captcha-token",
+    );
+  });
+
+  it.each(operations)(
+    "%s explica a recusa e não chama a RPC",
+    async (_name, operation) => {
+      ensureAnonymousUser.mockRejectedValue(
+        Object.assign(new Error("interno"), { code: "AUTH_CAPTCHA_FAILED" }),
+      );
+      await expect(operation("captcha-token")).rejects.toMatchObject({
+        name: "RoomError",
+        code: "AUTH_CAPTCHA_FAILED",
+        message: expect.stringContaining("verificação de segurança"),
+      });
+      expect(rpcMock).not.toHaveBeenCalled();
+    },
+  );
 });

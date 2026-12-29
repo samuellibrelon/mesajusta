@@ -1,7 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ensureAnonymousUser,
   ensureFreshAnonymousSession,
+  recoverAnonymousSession,
   SupabaseSessionError,
 } from "./client";
 
@@ -51,6 +53,9 @@ function clientWith(options?: {
     client: { auth } as unknown as SupabaseClient,
   };
 }
+
+beforeEach(() => vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", ""));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("sessão anônima do Supabase", () => {
   it("reutiliza uma sessão existente e válida", async () => {
@@ -147,5 +152,103 @@ describe("sessão anônima do Supabase", () => {
     expect(secondResult.accessToken).toBe("shared-token");
     expect(auth.getSession).toHaveBeenCalledTimes(1);
     expect(auth.refreshSession).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("CAPTCHA no login anônimo", () => {
+  beforeEach(() =>
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "site-key"),
+  );
+
+  it.each([
+    ["ensureFreshAnonymousSession", ensureFreshAnonymousSession],
+    ["recoverAnonymousSession", recoverAnonymousSession],
+  ])("%s envia o token ao criar a sessão", async (_name, operation) => {
+    const { client, auth } = clientWith({ currentSession: null });
+
+    await operation(client, "captcha-token");
+    expect(auth.signInAnonymously).toHaveBeenCalledExactlyOnceWith({
+      options: { captchaToken: "captcha-token" },
+    });
+  });
+
+  it("ensureAnonymousUser repassa o token", async () => {
+    const { client, auth } = clientWith({ currentSession: null });
+    Object.assign(auth, {
+      getUser: vi.fn().mockResolvedValue({
+        data: { user: { id: "user-1" } },
+        error: null,
+      }),
+    });
+
+    await ensureAnonymousUser(client, "captcha-token");
+    expect(auth.signInAnonymously).toHaveBeenCalledExactlyOnceWith({
+      options: { captchaToken: "captcha-token" },
+    });
+  });
+
+  it("recusa o login sem token, sem chamar o Supabase", async () => {
+    const { client, auth } = clientWith({ currentSession: null });
+
+    await expect(ensureFreshAnonymousSession(client)).rejects.toMatchObject({
+      code: "AUTH_CAPTCHA_REQUIRED",
+    });
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("não exige token para usar uma sessão existente", async () => {
+    const { client, auth } = clientWith();
+
+    await expect(ensureFreshAnonymousSession(client)).resolves.toMatchObject({
+      accessToken: "valid-token",
+    });
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("não exige token para renovar uma sessão existente", async () => {
+    const { client, auth } = clientWith({
+      currentSession: session("old-token", nowSeconds + 30),
+    });
+
+    await expect(ensureFreshAnonymousSession(client)).resolves.toMatchObject({
+      accessToken: "refreshed-token",
+    });
+    await expect(recoverAnonymousSession(client)).resolves.toMatchObject({
+      accessToken: "refreshed-token",
+    });
+    expect(auth.signInAnonymously).not.toHaveBeenCalled();
+  });
+
+  it("mantém o login sem token quando não há site key", async () => {
+    vi.stubEnv("NEXT_PUBLIC_TURNSTILE_SITE_KEY", "");
+    const { client, auth } = clientWith({ currentSession: null });
+
+    await expect(ensureFreshAnonymousSession(client)).resolves.toMatchObject({
+      accessToken: "anonymous-token",
+    });
+    expect(auth.signInAnonymously).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it("retorna erro próprio quando o CAPTCHA é recusado", async () => {
+    const { client } = clientWith({
+      currentSession: null,
+      signInError: Object.assign(new Error("captcha protection"), {
+        code: "captcha_failed",
+      }),
+    });
+
+    await expect(
+      ensureFreshAnonymousSession(client, "captcha-token"),
+    ).rejects.toMatchObject({ code: "AUTH_CAPTCHA_FAILED" });
+  });
+
+  it("usa o token uma única vez em chamadas simultâneas", async () => {
+    const { client, auth } = clientWith({ currentSession: null });
+
+    await Promise.all([
+      ensureFreshAnonymousSession(client, "captcha-token"),
+      ensureFreshAnonymousSession(client, "captcha-token"),
+    ]);
+    expect(auth.signInAnonymously).toHaveBeenCalledTimes(1);
   });
 });

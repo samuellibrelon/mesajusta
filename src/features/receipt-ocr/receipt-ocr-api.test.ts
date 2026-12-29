@@ -1,16 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { ensureFreshAnonymousSession, refreshFreshAnonymousSession } = vi.hoisted(
-  () => ({
-    ensureFreshAnonymousSession: vi.fn(),
-    refreshFreshAnonymousSession: vi.fn(),
-  }),
-);
+const {
+  ensureFreshAnonymousSession,
+  recoverAnonymousSession,
+  refreshFreshAnonymousSession,
+} = vi.hoisted(() => ({
+  ensureFreshAnonymousSession: vi.fn(),
+  recoverAnonymousSession: vi.fn(),
+  refreshFreshAnonymousSession: vi.fn(),
+}));
 
 vi.mock("@/lib/supabase/client", () => ({
   ensureFreshAnonymousSession,
   refreshFreshAnonymousSession,
-  recoverAnonymousSession: vi.fn(),
+  recoverAnonymousSession,
   getSupabaseBrowserClient: () => ({ auth: {} }),
   SupabaseSessionError: class SupabaseSessionError extends Error {
     constructor(readonly code: string) {
@@ -19,7 +22,12 @@ vi.mock("@/lib/supabase/client", () => ({
   },
 }));
 
-import { extractReceipt, ReceiptOcrApiError } from "./receipt-ocr-api";
+import { SupabaseSessionError } from "@/lib/supabase/client";
+import {
+  extractReceipt,
+  ReceiptOcrApiError,
+  restoreReceiptOcrSession,
+} from "./receipt-ocr-api";
 
 const validSession = {
   accessToken: "current-token",
@@ -197,6 +205,42 @@ describe("cliente OCR", () => {
     expect(diagnostics).not.toContain("Authorization");
     expect(diagnostics).not.toContain("refresh_token");
   });
+
+  it("repassa o token do CAPTCHA somente para criar a sessão", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(successResponse());
+
+    await extractReceipt({ ...input(), captchaToken: "captcha-token" });
+    await restoreReceiptOcrSession("captcha-token");
+
+    expect(ensureFreshAnonymousSession).toHaveBeenCalledWith(
+      expect.anything(),
+      "captcha-token",
+    );
+    expect(recoverAnonymousSession).toHaveBeenCalledWith(
+      expect.anything(),
+      "captcha-token",
+    );
+    const form = fetchMock.mock.calls[0]?.[1]?.body as FormData;
+    expect([...form.values()]).not.toContain("captcha-token");
+  });
+
+  it.each(["AUTH_CAPTCHA_REQUIRED", "AUTH_CAPTCHA_FAILED"] as const)(
+    "expõe %s com mensagem própria e não envia a imagem",
+    async (code) => {
+      const fetchMock = vi.spyOn(globalThis, "fetch");
+      ensureFreshAnonymousSession.mockRejectedValue(
+        new SupabaseSessionError(code, code),
+      );
+
+      await expect(extractReceipt(input())).rejects.toMatchObject({
+        code,
+        message: expect.stringContaining("verificação de segurança"),
+      });
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("transforma abort do cliente em erro tipado", async () => {
     const controller = new AbortController();
