@@ -4,7 +4,25 @@ O MesaJusta é uma plataforma colaborativa para dividir contas de bares e
 restaurantes. O projeto contém landing page, demonstração local, salas em tempo
 real e leitura assistida de comandas por imagem.
 
-O produto e este repositório são privados e permanecem em desenvolvimento.
+**[Abrir o app](https://mesajusta.com.br)** | **[Testar a demonstração](https://mesajusta.com.br/demo)**
+
+Projeto pessoal de portfólio, em desenvolvimento.
+
+## In English
+
+MesaJusta is a web app for splitting restaurant and bar bills fairly: each person
+selects what they consumed, and everyone sees the totals update in real time.
+
+- **Real-time rooms:** guests join by link or QR Code, with no email or password.
+- **AI-assisted receipt reading:** a photo becomes a structured draft that the host
+  always reviews before creating the room.
+- **Reliable money handling:** amounts are stored as integer cents, and atomic
+  database functions protect concurrent selections.
+- **Privacy:** receipt images are not stored by the app, and access is enforced with
+  row-level security.
+
+Stack: Next.js, React, TypeScript, Supabase (PostgreSQL, Auth, Realtime), OpenAI API,
+Zod and Vitest. The documentation below is in Portuguese.
 
 ## Rotas
 
@@ -210,5 +228,7 @@ docs/
 5. Pagamentos
 6. Integração com restaurantes
 
-> **Projeto privado:** o produto está em desenvolvimento e a experiência ainda
-> pode evoluir.
+## Uso do código
+
+O código está disponível para consulta e avaliação. Este repositório ainda não tem uma
+licença de código aberto; para reutilizar o código, entre em contato.
